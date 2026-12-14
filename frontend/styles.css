@@ -187,3 +187,10 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 .mic-sm{font-size:.85rem;padding:.35rem .7rem}
 .mic-sm.rec{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 4px rgba(248,81,73,.35)}}
+
+/* the AI fills in a field while the guard already reviews (progressive draft) */
+.field.loading{border-left-color:var(--brand);background:linear-gradient(90deg,var(--panel) 0%,#eef7f8 50%,var(--panel) 100%);background-size:200% 100%;animation:shimmer 1.6s linear infinite}
+.ai-wait{display:flex;gap:.5rem;align-items:center;margin:.3rem 0 0;font-size:.85rem;color:var(--brand);font-weight:600}
+.field.ai-updated{animation:flash 1.6s ease-out}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes flash{0%{box-shadow:0 0 0 4px rgba(14,124,134,.45)}100%{box-shadow:none}}

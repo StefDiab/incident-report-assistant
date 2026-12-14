@@ -16,7 +16,7 @@ const T = {
     qTitle:"AI:n behöver lite mer information",progress:(a,b)=>`${a} av ${b} obligatoriska fält klara`,
     reportTitle:"Händelserapport",writtenAt:"Rapporten skrevs",origNotes:"Ursprungliga anteckningar",footer:"Rapportförslaget skapades med AI-stöd. Varje fält har granskats och godkänts av väktaren. Studentprototyp (MAI602) – inte en officiell rapport.",
     s_time:"Tid till klar rapport",s_acc:"Godkända",s_edit:"Ändrade",s_rej:"Avvisade",s_ans:"Besvarade frågor",
-    modeDemoPill:"Offline-demo",modeApiPill:"Riktig AI",emptyNotes:"Skriv några anteckningar först.",copied:"Kopierat!",cleared:"Testsessioner rensade.",saved:"Sparat.",voiceHint:"Tips: använd mikrofonen på mobilens tangentbord för att tala in.",voiceField:"Tala in rätt värde för det här fältet",voiceNeedsLocal:"Appens mikrofon fungerar bara på http://localhost:8000 (eller https). Använd mikrofonen på tangentbordet i rutan.",guideTitle:"Kom ihåg att nämna",guideTap:"Tryck på ett stödord för att lägga till det i texten. * = obligatoriskt",guideDone:(a,b)=>`${a} av ${b} klara`},
+    modeDemoPill:"Offline-demo",modeApiPill:"Riktig AI",emptyNotes:"Skriv några anteckningar först.",copied:"Kopierat!",cleared:"Testsessioner rensade.",saved:"Sparat.",voiceHint:"Tips: använd mikrofonen på mobilens tangentbord för att tala in.",voiceField:"Tala in rätt värde för det här fältet",voiceNeedsLocal:"Appens mikrofon fungerar bara på http://localhost:8000 (eller https). Använd mikrofonen på tangentbordet i rutan.",guideTitle:"Kom ihåg att nämna",guideTap:"Tryck på ett stödord för att lägga till det i texten. * = obligatoriskt",guideDone:(a,b)=>`${a} av ${b} klara`,aiWriting:"AI:n skriver beskrivningen… granska de andra fälten så länge.",aiUpdated:"AI:n har fyllt i beskrivningen – granska den."},
   en:{appName:"Incident Report Assistant",appSub:"Human-AI prototype · MAI602",step1:"1 · Notes",step2:"2 · Review AI draft",step3:"3 · Final report",
     notesTitle:"Type or dictate",notesHelp:"Short keywords are enough. The AI writes a report draft – you check and approve every field.",
     notesPh:"E.g. alarm loading dock 23:40, nobody there, broken window gate 4, called alarm centre…",
@@ -32,7 +32,7 @@ const T = {
     qTitle:"The AI needs a bit more information",progress:(a,b)=>`${a} of ${b} required fields done`,
     reportTitle:"Incident report",writtenAt:"Report written",origNotes:"Original notes",footer:"This report was drafted with AI assistance. Every field was reviewed and approved by the guard. Student prototype (MAI602) – not an official report.",
     s_time:"Time to final report",s_acc:"Accepted",s_edit:"Edited",s_rej:"Rejected",s_ans:"Questions answered",
-    modeDemoPill:"Offline demo",modeApiPill:"Real AI",emptyNotes:"Write some notes first.",copied:"Copied!",cleared:"Test sessions cleared.",saved:"Saved.",voiceHint:"Tip: use the microphone on your phone keyboard to dictate.",voiceField:"Dictate the right value for this field",voiceNeedsLocal:"The app microphone only works on http://localhost:8000 (or https). Use the keyboard microphone in the box.",guideTitle:"Remember to mention",guideTap:"Tap a keyword to add it to your text. * = required",guideDone:(a,b)=>`${a} of ${b} done`}
+    modeDemoPill:"Offline demo",modeApiPill:"Real AI",emptyNotes:"Write some notes first.",copied:"Copied!",cleared:"Test sessions cleared.",saved:"Saved.",voiceHint:"Tip: use the microphone on your phone keyboard to dictate.",voiceField:"Dictate the right value for this field",voiceNeedsLocal:"The app microphone only works on http://localhost:8000 (or https). Use the keyboard microphone in the box.",guideTitle:"Remember to mention",guideTap:"Tap a keyword to add it to your text. * = required",guideDone:(a,b)=>`${a} of ${b} done`,aiWriting:"The AI is writing the description… review the other fields meanwhile.",aiUpdated:"The AI has filled in the description – please review it."}
 };
 const FIELD_LABELS = {
   sv:{incident_type:"Typ av händelse",date:"Datum",time:"Tid",location:"Plats",description:"Vad hände",persons:"Inblandade personer",actions:"Åtgärder",notified:"Kontaktade (polis, larmcentral, kund)",follow_up:"Uppföljning"},
@@ -219,21 +219,27 @@ const DEFAULT_Q = {
   sv:{incident_type:"Vilken typ av händelse var det?",date:"Vilket datum hände det?",time:"Vilken tid hände det?",location:"Var exakt hände det (byggnad, plan, dörr)?",description:"Beskriv kort vad som hände.",persons:"Var några personer inblandade eller på plats?",actions:"Vad gjorde du på plats?"},
   en:{incident_type:"What kind of incident was it?",date:"What date did it happen?",time:"What time did it happen?",location:"Where exactly did it happen (building, floor, door)?",description:"Briefly describe what happened.",persons:"Were any people involved or present?",actions:"What did you do on site?"}
 };
-function applyResult(r){
-  S.lang = r.lang === "en" ? "en" : (r.lang === "sv" ? "sv" : (isSwedish(S.notes) ? "sv" : "en"));
-  S.fields = {};
-  for (const f of FIELDS){
-    const x = (r.fields||{})[f.key] || {};
-    const value = String(x.value ?? "").trim();
-    let status = value ? (x.status === "stated" ? "stated" : "inferred") : "missing";
-    const evidence = (Array.isArray(x.evidence) ? x.evidence : (x.evidence ? [x.evidence] : [])).filter(e => e && S.notes.toLowerCase().includes(String(e).toLowerCase()));
-    if (status === "stated" && !evidence.length) status = "inferred"; // claimed "stated" but no verifiable quote → treat as guess
-    S.fields[f.key] = {value, aiValue:value, status, aiStatus:status, evidence, reason:x.reason||"", decision:"pending"};
-  }
-  const qs = (r.questions||[]).filter(q => q && S.fields[q.field] && q.question);
+function fieldState(x){
+  x = x || {};
+  const value = String(x.value ?? "").trim();
+  let status = value ? (x.status === "stated" ? "stated" : "inferred") : "missing";
+  const evidence = (Array.isArray(x.evidence) ? x.evidence : (x.evidence ? [x.evidence] : [])).filter(e => e && S.notes.toLowerCase().includes(String(e).toLowerCase()));
+  if (status === "stated" && !evidence.length) status = "inferred"; // claimed "stated" but no verifiable quote → treat as guess
+  return {value, aiValue:value, status, aiStatus:status, evidence, reason:x.reason||"", decision:"pending"};
+}
+// Questions for required fields that are still missing (and not answered/decided yet).
+function addQuestions(list){
+  const qs = (list||[]).filter(q => q && S.fields[q.field] && q.question);
   for (const f of FIELDS) if (f.req && S.fields[f.key].status === "missing" && !qs.some(q=>q.field===f.key))
     qs.push({field:f.key, question:DEFAULT_Q[S.lang][f.key]});
-  S.questions = qs.map(q => ({...q, done:false}));
+  for (const q of qs)
+    if (S.fields[q.field].status === "missing" && !S.questions.some(x => x.field === q.field)) S.questions.push({...q, done:false});
+}
+function applyResult(r){
+  S.lang = r.lang === "en" ? "en" : (r.lang === "sv" ? "sv" : (isSwedish(S.notes) ? "sv" : "en"));
+  S.fields = {}; S.questions = [];
+  for (const f of FIELDS) S.fields[f.key] = fieldState((r.fields||{})[f.key]);
+  addQuestions(r.questions);
 }
 
 /* ================= rendering ================= */
@@ -272,6 +278,10 @@ function renderFields(){
       const why = [];
       if (st.evidence.length && st.status !== "user") why.push(`${t("quote")} ${st.evidence.map(e=>`"${esc(e)}"`).join(", ")}`);
       if (st.reason && st.status !== "user") why.push(`${t("why")} ${esc(st.reason)}`);
+      if (st.loading) return `<article class="field s-${st.status} loading" data-k="${f.key}">
+        <header><h3>${esc(L(f.key))} ${f.req?'<span class="req">*</span>':""}</h3>${badge(st.status)}</header>
+        <div class="value muted">${esc(st.value)}</div>
+        <p class="ai-wait"><span class="spinner"></span> ${t("aiWriting")}</p></article>`;
       body = `<div class="value">${st.value ? esc(st.value) : `<em>${t("notInNotes")}</em>`}</div>
         ${why.length ? `<p class="why">${why.join("<br>")}</p>` : ""}
         <div class="actions">${decided
@@ -281,7 +291,8 @@ function renderFields(){
              <button class="mic" data-act="voice" data-k="${f.key}" title="${esc(t("voiceField"))}">🎤 ${t("speak")}</button>
              <button class="btn-reject" data-act="reject" data-k="${f.key}" ${st.value?"":"disabled"}>${t("reject")}</button>`}</div>`;
     }
-    return `<article class="field s-${st.status} ${decided && st.decision!=="rejected"?"decided":""}" data-k="${f.key}">
+    const fresh = st.updated; st.updated = false;           // flash once when the AI has just filled it in
+    return `<article class="field s-${st.status} ${decided && st.decision!=="rejected"?"decided":""} ${fresh?"ai-updated":""}" data-k="${f.key}">
       <header><h3>${esc(L(f.key))} ${f.req?'<span class="req">*</span>':""}</h3>${badge(st.status)}</header>${body}</article>`;
   }).join("");
   $("#fields").innerHTML = html;
@@ -323,25 +334,68 @@ async function generate(){
   if (!S.started) { S.started = Date.now(); logEvent("session_start", {participant:settings.participant}); }
   S.notes = notes; S.editing = null;
   const btn = $("#generateBtn"); btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> ${t("thinking")}`;
+  // Real AI available: show the rule check's draft at once and let the AI fill in while the guard reviews
+  // (added 2026-12-14: the local AI takes ~8 s, the rule check < 1 s).
+  const progressive = settings.mode === "api" && SERVER.online && SERVER.ai_available;
+  const run = ++aiRun;                                    // newer drafts make older AI answers obsolete
   let result, mode = settings.mode;
   const t0 = Date.now();
   try {
-    result = await extractViaServer(notes, settings.mode);   // server decides: Claude or demo
+    result = await extractViaServer(notes, progressive ? "demo" : settings.mode);
     mode = result.mode; S.model = result.model || null; S.notice = result.notice || null;
     if (result.notice) toast(result.notice);
-    if (mode === "demo") await new Promise(r=>setTimeout(r, 600)); // demo answers instantly; keep the feel similar to real AI
+    if (mode === "demo" && !progressive) await new Promise(r=>setTimeout(r, 600)); // keep the feel similar to real AI
   } catch(e){ toast(t("offline")); mode = "demo"; S.model = null; S.notice = t("offline"); result = extractDemo(notes); } // no server: run in browser
-  S.modeUsed = mode;
+  const waitForAi = progressive && S.notice !== t("offline");
+  S.modeUsed = waitForAi ? "api" : mode;
   applyResult(result);
-  logEvent("ai_draft", {mode, model:S.model, notice:S.notice, latencyMs: Date.now()-t0, notes, guideCovered: guideCovered(notes),
+  if (waitForAi) S.fields.description.loading = true;
+  logEvent(waitForAi ? "rule_draft" : "ai_draft", {mode, model:S.model, notice:S.notice, latencyMs: Date.now()-t0, notes, guideCovered: guideCovered(notes),
     fields: Object.fromEntries(FIELDS.map(f=>[f.key,{value:S.fields[f.key].value,status:S.fields[f.key].status}]))});
   btn.disabled = false; btn.textContent = t("generate");
+  showModeInfo(waitForAi ? "api" : mode);
+  renderReview(); showStep(2);
+  if (waitForAi) extractViaServer(notes, "api")
+    .then(r => { if (run === aiRun) mergeAi(r, t0); })
+    .catch(() => { if (run === aiRun) mergeAi({mode:"demo", notice:t("offline")}, t0); });
+}
+let aiRun = 0;
+
+function showModeInfo(mode){
   const fb = $("#fallbackBanner");                       // make it obvious when the real AI was NOT used
   fb.classList.toggle("hidden", !(settings.mode === "api" && mode === "demo"));
   fb.textContent = `⚠ ${t("fallbackBanner")} ${S.notice || ""}`;
   $("#modePill").textContent = mode === "api" ? t("modeApiPill") : t("modeDemoPill");
   $("#modePill").classList.toggle("on", mode === "api");
-  renderReview(); showStep(2);
+}
+
+// The AI's answer arrives while the guard is already reviewing. Only fields the guard has not touched are updated.
+function mergeAi(r, t0){
+  S.fields.description.loading = false;
+  S.model = r.model || null; S.notice = r.notice || null;
+  const changed = [];
+  if (r.mode === "api"){
+    for (const f of FIELDS){
+      const cur = S.fields[f.key], next = fieldState((r.fields||{})[f.key]);
+      if (cur.decision !== "pending" || S.editing === f.key || !next.value || next.value === cur.value) continue;
+      S.fields[f.key] = {...next, updated:true}; changed.push(f.key);
+    }
+    S.questions = S.questions.filter(q => S.fields[q.field].status === "missing" || q.done);
+    addQuestions(r.questions);
+  } else { S.modeUsed = "demo"; if (r.notice) toast(r.notice); }
+  if (r.mode === "api") S.modeUsed = "api";
+  logEvent("ai_draft", {mode:r.mode, model:S.model, notice:S.notice, latencyMs: Date.now()-t0, changed,
+    fields: Object.fromEntries(FIELDS.map(f=>[f.key,{value:S.fields[f.key].value,status:S.fields[f.key].status}]))});
+  showModeInfo(S.modeUsed);
+  if ($("#step2").classList.contains("hidden")) return;
+  // keep whatever the guard is typing right now (edit box, answers) across the re-render
+  const typed = [...document.querySelectorAll("[data-edit], input[data-q]")].map(el => [el.dataset.edit ? `[data-edit="${el.dataset.edit}"]` : `input[data-q="${el.dataset.q}"]`, el.value]);
+  const focused = document.activeElement;
+  const focusSel = focused && (focused.dataset?.edit ? `[data-edit="${focused.dataset.edit}"]` : (focused.dataset?.q ? `input[data-q="${focused.dataset.q}"]` : null));
+  renderReview();
+  typed.forEach(([sel, v]) => { const el = document.querySelector(sel); if (el) el.value = v; });
+  if (focusSel) document.querySelector(focusSel)?.focus();
+  if (changed.length) toast(t("aiUpdated"));
 }
 
 // Any button press first ends a running dictation and waits for its last words, so "Save" keeps them.
@@ -513,7 +567,7 @@ $("#backBtn").onclick = () => { logEvent("back_to_notes"); showStep(1); };
 $("#acceptAllBtn").onclick = acceptAllStated;
 $("#submitBtn").onclick = submit;
 $("#editAgainBtn").onclick = () => { logEvent("back_to_review"); S.submittedAt = null; showStep(2); renderReview(); };
-$("#newBtn").onclick = () => { resetState(); $("#notesInput").value = ""; renderGuide(); showStep(1); };
+$("#newBtn").onclick = () => { aiRun++; resetState(); $("#notesInput").value = ""; renderGuide(); showStep(1); };
 $("#copyBtn").onclick = async () => { try{ await navigator.clipboard.writeText(reportText()); toast(t("copied")); }catch(e){ toast(e.message); } };
 $("#printBtn").onclick = () => window.print();
 $("#logBtn").onclick = () => download(`${S.id}${settings.participant?"_"+settings.participant:""}.json`, sessionData());
