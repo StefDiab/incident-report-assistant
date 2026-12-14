@@ -1,9 +1,9 @@
 /* Author: Mostafa Aldiab */
 :root{
-  /* Securitas look: navy #031F30 + red #FC273F on white (colours taken from the logo) */
-  --brand:#fc273f; --navy:#031f30;
-  --bg:#f4f6f8; --panel:#ffffff; --panel2:#eef2f5; --line:#d7dee4; --text:#031f30; --muted:#5a6b78;
-  --accent:#031f30; --stated:#1a7f37; --inferred:#b45f06; --missing:#c62828; --user:#6f42c1;
+  /* Neutral look: dark navy + teal on white (same colours as icons/logo.svg) */
+  --brand:#0e7c86; --navy:#12263a;
+  --bg:#f4f6f8; --panel:#ffffff; --panel2:#eef2f5; --line:#d7dee4; --text:#12263a; --muted:#5a6b78;
+  --accent:#12263a; --stated:#1a7f37; --inferred:#b45f06; --missing:#c62828; --user:#6f42c1;
   --radius:12px;
 }
 *{box-sizing:border-box}
@@ -35,11 +35,11 @@ small.muted{font-size:.8rem}
 #notesInput{min-height:110px;resize:vertical;font-size:1rem}
 .examples button{font-size:.8rem}
 /* ================= start page (step 1) – compact ================= */
-.top-logo{width:40px;height:auto;object-fit:contain}
+.top-logo{width:30px;height:30px;flex:none}
 #step1{max-width:760px;margin:0 auto;display:grid;gap:.7rem}
 .hero{display:flex;align-items:center;gap:.8rem;padding:.75rem 1rem;border-radius:12px;border:1px solid var(--line);
   background:#fff;border-left:5px solid var(--brand);box-shadow:0 1px 3px rgba(3,31,48,.06)}
-.hero-logo{width:84px;height:auto;object-fit:contain;flex:none}
+.hero-logo{width:52px;height:52px;flex:none}
 .hero-title{margin:0;font-size:1.25rem;line-height:1.2}
 .hero-sub{margin:.15rem 0 0;color:var(--muted);font-size:.85rem}
 
@@ -88,7 +88,7 @@ small.muted{font-size:.8rem}
 @media(min-width:900px){.grid{grid-template-columns:340px 1fr}.sticky{position:sticky;top:76px;align-self:start}}
 .notes-view{white-space:pre-wrap;font-size:1rem;background:var(--bg);border-radius:8px;padding:.8rem;border:1px dashed var(--line)}
 mark{background:rgba(3,31,48,.06);color:inherit;border-bottom:2px solid var(--navy);border-radius:3px;padding:0 2px;transition:background .15s}
-mark.active{background:rgba(252,39,63,.18);border-bottom-color:var(--brand)}
+mark.active{background:rgba(14,124,134,.18);border-bottom-color:var(--brand)}
 .legend{display:flex;flex-direction:column;gap:.35rem;margin-top:.8rem;font-size:.82rem}
 .badge{display:inline-flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:600;padding:.12rem .5rem;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
 .b-stated{color:var(--stated)} .b-inferred{color:var(--inferred)} .b-missing{color:var(--missing)} .b-user{color:var(--user)}
@@ -117,7 +117,8 @@ mark.active{background:rgba(252,39,63,.18);border-bottom-color:var(--brand)}
 .decision.accepted,.decision.answered{color:var(--stated)} .decision.edited{color:var(--user)} .decision.rejected{color:var(--missing)}
 .bar{display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:1rem}
 .report{background:#fff;color:#111;border-radius:var(--radius);padding:1.5rem 1.8rem;max-width:760px}
-.report-logo{display:block;margin:0 0 1rem;width:120px;height:auto}
+.report-brand{display:flex;align-items:center;gap:.6rem;margin:0 0 1rem;font-weight:700;color:var(--navy)}
+.report-logo{width:40px;height:40px}
 .report h2{margin:0 0 .2rem}
 .report table{width:100%;border-collapse:collapse;margin-top:1rem}
 .report td{border-top:1px solid #ddd;padding:.5rem .4rem;vertical-align:top}
@@ -162,10 +163,10 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   .chip{min-height:40px;padding:.3rem .5rem;gap:.4rem}
   .chip small{display:none}                           /* phones: keyword only, keeps the list short */
   .hero{padding:.6rem .8rem;gap:.6rem}
-  .hero-logo{width:60px}
+  .hero-logo{width:42px;height:42px}
   .hero-title{font-size:1.1rem}
   .hero-sub{font-size:.78rem}
-  .top-logo{width:34px}
+  .top-logo{width:26px;height:26px}
   header.top h1{font-size:.85rem}
   #step1 .compose-actions button{min-height:42px}
   .examples button{min-height:36px}

@@ -401,7 +401,7 @@ function submit(){
   S.submittedAt = Date.now();
   logEvent("submit");
   const rows = FIELDS.filter(f=>S.fields[f.key].value).map(f => `<tr><td>${esc(L(f.key))}</td><td>${esc(S.fields[f.key].value).replace(/\n/g,"<br>")}</td></tr>`).join("");
-  $("#reportBox").innerHTML = `<div class="report"><img class="report-logo" src="icons/securitas-logo.png" alt="Securitas" width="120" height="64"><h2>${t("reportTitle")}</h2><div style="color:#555">${S.id}</div>
+  $("#reportBox").innerHTML = `<div class="report"><div class="report-brand"><img class="report-logo" src="icons/logo.svg" alt="" width="40" height="40"><span>Incident Report Assistant</span></div><h2>${t("reportTitle")}</h2><div style="color:#555">${S.id}</div>
     <table>${rows}<tr><td>${t("origNotes")}</td><td style="color:#555">${esc(S.notes)}</td></tr></table>
     <p class="stamp">🕒 ${t("writtenAt")}: <b>${writtenAt()}</b></p>
     <p class="foot">${t("footer")}</p></div>`;

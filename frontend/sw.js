@@ -2,9 +2,9 @@
 // Service worker: makes the app installable and lets the screens open without network.
 // The AI (/api/...) always needs the network; without it the app falls back to the offline demo.
 // Bump VERSION whenever you change frontend files, so phones get the new version.
-const VERSION = "ira-v17";
+const VERSION = "ira-v18";
 const APP_SHELL = ["/", "/index.html", "/app.js", "/styles.css", "/manifest.webmanifest",
-  "/icons/securitas-logo.png", "/icons/securitas-dots.png", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
+  "/icons/logo.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP_SHELL)));
