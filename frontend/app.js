@@ -497,12 +497,20 @@ const VOICE_ERR = {
       "service-not-allowed":"Mikrofonen är blockerad. Klicka på låset/mikrofonikonen i adressfältet och välj Tillåt.",
       "audio-capture":"Ingen mikrofon hittades. Kontrollera att en mikrofon är ansluten och vald i Windows.",
       "network":"Taligenkänningen behöver internet (Chrome skickar ljudet till Google). Kontrollera nätverket.",
-      "no-speech":"Hörde inget tal. Tryck på 🎤 och prata direkt efteråt."},
+      "no-speech":"Hörde inget tal. Tryck på 🎤 och prata direkt efteråt.",
+      "no-audio":"Mikrofonen startade inte. Stäng andra program som använder mikrofonen (Teams, Zoom) och försök igen.",
+      "silent-mic":"Mikrofonen är tyst. Kontrollera att rätt mikrofon är vald och inte avstängd: klicka på 🔒 i adressfältet → Mikrofon, och i Windows: Inställningar → System → Ljud → Indata.",
+      "no-result":"Mikrofonen hör dig, men ingen text kommer tillbaka från taligenkänningen. Använd Chrome eller Edge (inte Brave/Opera/Firefox) och kontrollera internet.",
+      "listening":"Lyssnar…","hearing":"Hör dig…"},
   en:{"not-allowed":"The microphone is blocked. Click the lock/microphone icon in the address bar and choose Allow.",
       "service-not-allowed":"The microphone is blocked. Click the lock/microphone icon in the address bar and choose Allow.",
       "audio-capture":"No microphone found. Check that one is connected and selected in Windows.",
       "network":"Speech recognition needs internet (Chrome sends the audio to Google). Check the network.",
-      "no-speech":"No speech heard. Tap 🎤 and start talking right away."}
+      "no-speech":"No speech heard. Tap 🎤 and start talking right away.",
+      "no-audio":"The microphone did not start. Close other apps that use it (Teams, Zoom) and try again.",
+      "silent-mic":"The microphone is silent. Check that the right microphone is selected and not muted: click 🔒 in the address bar → Microphone, and in Windows: Settings → System → Sound → Input.",
+      "no-result":"The microphone hears you, but no text comes back from speech recognition. Use Chrome or Edge (not Brave/Opera/Firefox) and check the internet connection.",
+      "listening":"Listening…","hearing":"Hearing you…"}
 };
 // Dictate into any text box. Used for the notes, the edit boxes and the answers to the AI's questions.
 // Words show up live while you talk (grey "interim" text is replaced by the final text).
@@ -513,7 +521,20 @@ async function dictate(target, btn, where, onText){
   const idle = btn.innerHTML;
   let base = target.value;                                   // text before + final words so far
   const join = (a, b) => (a && b && !/\s$/.test(a) ? a + " " : a) + b;
+  // Show how far it gets (mic open -> sound -> text), so a silent failure can be explained (added 2026-12-14).
+  const V = VOICE_ERR[settings.lang] || VOICE_ERR.en;
+  let stage = "start";
+  const label = txt => { if (rec === r) btn.innerHTML = `⏹ <span>${txt}</span>`; };
+  r.onaudiostart = () => { stage = "audio"; label(V.listening); };
+  r.onsoundstart = () => { stage = "sound"; label(V.hearing); };
+  r.onspeechstart = () => { if (stage !== "text") stage = "speech"; };
+  const watch = setTimeout(() => {
+    if (rec !== r || stage === "text") return;
+    const why = stage === "start" ? "no-audio" : stage === "audio" ? "silent-mic" : "no-result";
+    logEvent("voice_problem", {where, stage, why}); toast(V[why]);
+  }, 7000);
   r.onresult = e => {
+    stage = "text";
     let interim = "";
     for (let i=e.resultIndex;i<e.results.length;i++){
       const txt = e.results[i][0].transcript.trim();
@@ -525,9 +546,10 @@ async function dictate(target, btn, where, onText){
   recDone = new Promise(resolve => {
     r.onend = () => {
       target.value = base;                                    // drop any unfinished interim words
+      clearTimeout(watch);
       if (rec === r){ rec = null; recBtn = null; }
       btn.classList.remove("rec"); btn.innerHTML = idle;
-      logEvent("voice_stop", {where}); onText?.(); resolve();
+      logEvent("voice_stop", {where, stage}); onText?.(); resolve();
     };
   });
   r.onerror = e => {

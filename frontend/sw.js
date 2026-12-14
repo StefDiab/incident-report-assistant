@@ -2,7 +2,7 @@
 // Service worker: makes the app installable and lets the screens open without network.
 // The AI (/api/...) always needs the network; without it the app falls back to the offline demo.
 // Bump VERSION whenever you change frontend files, so phones get the new version.
-const VERSION = "ira-v19";
+const VERSION = "ira-v20";
 const APP_SHELL = ["/", "/index.html", "/app.js", "/styles.css", "/manifest.webmanifest",
   "/icons/logo.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
