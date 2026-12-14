@@ -29,6 +29,23 @@ LANGUAGE_RULE = {
 }
 
 
+# Short prompt for the local model (Ollama). Added 2026-12-14: the full answer above took ~65 s on a laptop CPU,
+# because the model wrote ~650 tokens. Here the app's rule check fills time, date, persons, actions, notified and
+# follow-up, and the model only does the parts that need interpretation (~50 tokens, ~10 s).
+OLLAMA_SYSTEM_PROMPT = """You help a security guard write an incident report from quick field notes.
+The app already reads the time, date, persons and actions itself. Your job is ONLY these three things:
+- description: one or two short, neutral, factual sentences about what happened.
+- location: the place, copied word for word from the notes (building, floor, door, room). "" if no place is mentioned.
+- incident_type: pick the ONE option from the allowed list that matches the words in the notes.
+  An alarm with nothing else -> the alarm option. Use the fire option ONLY if the notes mention fire or smoke.
+Use ONLY facts in the notes. Never add injuries, attacks, causes, names or people that are not in the notes.
+Respond with JSON only: {"description": "...", "location": "...", "incident_type": "..."}"""
+
+
+def ollama_user_message(notes: str, lang: str = "en") -> str:
+    return f'{LANGUAGE_RULE.get(lang, LANGUAGE_RULE["en"])}\n\nGuard\'s notes:\n"""\n{notes}\n"""'
+
+
 def user_message(notes: str, today: str, lang: str = "en") -> str:
     return (f"Today's date: {today}\n{LANGUAGE_RULE.get(lang, LANGUAGE_RULE['en'])}\n"
             "Use ONLY facts from the notes below. If something is not in the notes, "

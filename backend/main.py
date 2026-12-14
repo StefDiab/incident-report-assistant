@@ -13,6 +13,8 @@ Endpoints:
     GET  /api/sessions/summary.csv   one row per session, for Excel
 """
 import mimetypes
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -31,7 +33,15 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")  # for the insta
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT / "frontend"
 
-app = FastAPI(title="Incident Report Assistant", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Local model: load it into memory in the background now, so the first report is fast too.
+    if ai_client.provider() == "ollama" and ai_client.ai_available():
+        threading.Thread(target=ai_client.ollama_warm_up, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Incident Report Assistant", version="0.3.0", lifespan=lifespan)
 
 
 @app.get("/api/health")

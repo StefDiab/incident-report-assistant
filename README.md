@@ -109,7 +109,7 @@ Pick the AI in `.env` with `AI_PROVIDER`:
 |---|---|---|---|
 | `gemini` | free tier | https://aistudio.google.com → Get API key | Free tier data may be used by Google: fictitious test data only |
 | `groq` | free tier | https://console.groq.com/keys | Very fast, open models |
-| `ollama` | free, local | none – install https://ollama.com, then `ollama pull qwen2.5:3b` | Data never leaves the computer. Small model, runs on a normal laptop (about 2 GB) |
+| `ollama` | free, local | none – install https://ollama.com, then `ollama pull qwen2.5:3b` | Data never leaves the computer. Small model, runs on a normal laptop (about 2 GB). Fast hybrid mode: about 10 s per report (see below) |
 | `anthropic` | paid credits | https://console.anthropic.com | Claude |
 
 1. Put the key in `.env`, e.g. `GEMINI_API_KEY=...`
@@ -123,6 +123,20 @@ python -m backend.list_models
 
 The badge top right shows "Real AI" when it works. Without a key, or if the AI call fails,
 the app falls back to the offline demo and shows a red box with the reason.
+
+### Ollama: fast hybrid mode
+
+On a laptop without a graphics card the local model writes about 11 words-pieces (tokens) per second, so the full
+answer took about 65 s. With Ollama the app therefore splits the work (since 2026-12-14):
+
+| Field | Filled by |
+|---|---|
+| time, date, persons, actions, notified, follow-up | the app's rule check (marked "found by the app's rule check") |
+| incident type, location | the rule check when it finds a keyword; otherwise the AI (type from a fixed list, place only if copied from the notes) |
+| description | the AI (always shown as "AI guess") |
+
+The model stays loaded for 30 minutes and is loaded when the server starts, so even the first report is fast.
+Gemini, Groq and Claude still fill every field themselves.
 
 ## Evaluation data
 

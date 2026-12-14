@@ -167,13 +167,56 @@ def test_ollama_native_call(monkeypatch):
 
     def fake_post(url, json, timeout):
         seen["url"], seen["body"] = url, json
-        reply = '{"fields":{"time":{"value":"02:14","status":"stated","evidence":["02:14"]}},"questions":[],"lang":"en"}'
+        reply = '{"incident_type":"Unsecured door","location":"door B3","description":"Door B3 was found open."}'
         return httpx.Response(200, json={"message": {"role": "assistant", "content": reply}})
     monkeypatch.setattr(httpx, "post", fake_post)
     res = extract("door B3 open 02:14", mode="api")
     assert res.mode == "api" and res.model == "ollama/qwen2.5:3b"
     assert seen["url"] == "http://localhost:11434/api/chat"
-    assert seen["body"]["format"]["required"] == ["fields", "questions", "lang"]  # JSON schema, not just "json"
+    assert seen["body"]["format"]["required"] == ["description", "location", "incident_type"]  # short answer = fast
+    assert "Unsecured door" in seen["body"]["format"]["properties"]["incident_type"]["enum"]  # fixed list
+    assert seen["body"]["keep_alive"]                                                          # model stays loaded
+
+
+def test_ollama_hybrid_facts_from_rules_and_ai_marked_as_guess(monkeypatch):
+    """2026-12-14: the local model only writes type/location/description (65 s -> ~10 s); facts come from the rules."""
+    import httpx
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
+    reply = '{"incident_type":"Skadegörelse","location":"utanför Systembolaget","description":"Larm vid lastkajen, en ruta var krossad."}'
+    monkeypatch.setattr(httpx, "post", lambda url, json, timeout: httpx.Response(
+        200, json={"message": {"role": "assistant", "content": reply}}))
+    res = extract("larm utanför Systembolaget 23.40, inga personer, krossad ruta, ringde larmcentralen", mode="api")
+    f = res.fields
+    assert res.mode == "api" and res.lang == "sv"
+    assert f["time"].value == "23:40" and "regelkontroll" in f["time"].reason      # rule check, labelled as such
+    assert f["persons"].status == "stated" and f["notified"].status == "stated"
+    assert "Skadegörelse" in f["incident_type"].value and "krossad" in f["incident_type"].evidence  # keyword rule
+    assert f["location"].value == "Utanför Systembolaget" and f["location"].status == "stated"  # unknown to the rules, copied from the notes
+    assert f["description"].status == "inferred" and "AI" in f["description"].reason
+
+
+def _ollama_reply(monkeypatch, reply):
+    import httpx
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
+    monkeypatch.setattr(httpx, "post", lambda url, json, timeout: httpx.Response(
+        200, json={"message": {"role": "assistant", "content": reply}}))
+
+
+def test_ollama_wrong_type_and_invented_place_are_not_used(monkeypatch):
+    """Tested 2026-12-14: qwen2.5:3b chose "Theft" for an open door and wrote "Ingen angiven plats" as a place."""
+    _ollama_reply(monkeypatch, '{"description":"Alarm, nothing found.","location":"Ingen angiven plats","incident_type":"Theft"}')
+    res = extract("alarm went off, checked around, found nothing", mode="api")
+    assert res.fields["incident_type"].value == "Alarm activation"        # keyword rule beats the model
+    assert res.fields["location"].status == "missing"                     # not in the notes -> dropped, guard is asked
+    assert any(q.field == "location" for q in res.questions)
+
+
+def test_ollama_type_used_when_rules_find_no_keyword(monkeypatch):
+    _ollama_reply(monkeypatch, '{"description":"A man fell on the stairs.","location":"stairs","incident_type":"Medical / injury"}')
+    res = extract("man fell on the stairs, helped him up", mode="api")
+    assert res.fields["incident_type"].value == "Medical / injury" and res.fields["incident_type"].status == "inferred"
 
 
 def test_flat_ai_answer_does_not_crash():
