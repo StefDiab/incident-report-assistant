@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<!-- Author: Mostafa Aldiab -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Mostafa Aldiab">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<!-- iPhone / iPad: home-screen app -->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Report Assist">
+<title>Incident Report Assistant – MAI602 prototype</title>
+<link rel="stylesheet" href="styles.css?v=17">
+</head>
+<body>
+<header class="top">
+  <img class="top-logo" src="icons/securitas-dots.png" alt="" width="40" height="11">
+  <div>
+    <h1 data-i18n="appName">Incident Report Assistant</h1>
+    <div class="sub" data-i18n="appSub">Human-AI prototype · MAI602</div>
+  </div>
+  <div class="spacer"></div>
+  <span id="modePill" class="pill"></span>
+  <select id="uiLang" aria-label="Language" style="width:auto">
+    <option value="sv">Svenska</option><option value="en">English</option>
+  </select>
+  <button id="openSettings" class="ghost" aria-label="Settings">⚙</button>
+</header>
+
+<main>
+  <nav class="stepper" aria-label="Progress">
+    <span data-step="1" data-i18n="step1">1 · Notes</span>
+    <span data-step="2" data-i18n="step2">2 · Review AI draft</span>
+    <span data-step="3" data-i18n="step3">3 · Final report</span>
+  </nav>
+
+  <!-- STEP 1 -->
+  <section id="step1">
+    <div class="hero">
+      <img id="brandLogo" class="hero-logo" src="icons/securitas-logo.png" alt="Securitas" width="84" height="45">
+      <div>
+        <h2 class="hero-title" data-i18n="notesTitle">Type or dictate</h2>
+        <p class="hero-sub" data-i18n="notesHelp">Short keywords are enough. The AI writes a report draft – you check and approve every field.</p>
+      </div>
+    </div>
+
+    <div class="card guide" aria-live="polite">
+      <div class="guide-head">
+        <strong data-i18n="guideTitle">Remember to mention</strong>
+        <span id="guideCount" class="guide-count"></span>
+      </div>
+      <div class="progress"><div id="guideBar" style="width:0"></div></div>
+      <div id="guideChips" class="chips"></div>
+      <small class="muted" data-i18n="guideTap">Tap a keyword to add it to your text. * = required</small>
+    </div>
+
+    <div id="guideReady" class="ready-banner hidden" role="status">
+      <span class="ready-icon">✓</span>
+      <div><strong data-i18n="readyTitle">Done – everything needed is included!</strong>
+        <div data-i18n="readyText">Add optional details if you want, then create the report.</div></div>
+    </div>
+
+    <div class="card compose">
+      <textarea id="notesInput" aria-label="Notes" data-i18n-ph="notesPh"></textarea>
+      <small id="voiceHint" class="muted hidden" data-i18n="voiceHint">Tip: use the microphone on your phone keyboard to dictate.</small>
+      <div class="compose-actions">
+        <button id="micBtn" class="mic hidden">🎤 <span data-i18n="speak">Dictate</span></button>
+        <button id="generateBtn" class="primary big" data-i18n="generate">Create report draft →</button>
+      </div>
+      <details class="examples">
+        <summary data-i18n="examples">Examples</summary>
+        <div class="row">
+          <button data-example="0">Door B3</button>
+          <button data-example="1">Alarm, loading dock (SV)</button>
+          <button data-example="2">Drunk person (SV)</button>
+          <button data-example="3">Unclear alarm (SV)</button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section id="step2" class="hidden">
+    <div class="grid">
+      <aside class="sticky">
+        <div class="card">
+          <h2 data-i18n="yourNotes">Your notes</h2>
+          <div id="notesView" class="notes-view"></div>
+          <small class="muted" data-i18n="hoverHint">Hover a field to see where in your notes it came from.</small>
+          <details id="legendBox" open>
+            <summary class="muted" style="cursor:pointer;margin-top:.6rem;font-size:.85rem" data-i18n="legendTitle">What do the colours mean?</summary>
+            <div class="legend">
+            <span><span class="badge b-stated">● <span data-i18n="st_stated">From notes</span></span> <span class="muted" data-i18n="lg_stated">in what you wrote</span></span>
+            <span><span class="badge b-inferred">◐ <span data-i18n="st_inferred">AI guess</span></span> <span class="muted" data-i18n="lg_inferred">AI interpreted – please check</span></span>
+            <span><span class="badge b-missing">○ <span data-i18n="st_missing">Missing</span></span> <span class="muted" data-i18n="lg_missing">needs your input</span></span>
+            <span><span class="badge b-user">✎ <span data-i18n="st_user">Your text</span></span> <span class="muted" data-i18n="lg_user">written/changed by you</span></span>
+          </div>
+          </details>
+          <button id="backBtn" class="ghost" style="margin-top:.8rem" data-i18n="back">← Edit notes</button>
+        </div>
+      </aside>
+      <div>
+        <div id="fallbackBanner" class="card hidden" style="border-color:var(--missing);color:var(--missing);margin-bottom:1rem;font-size:.9rem"></div>
+        <div id="questions" class="card questions hidden"></div>
+        <div class="card" style="margin-bottom:1rem">
+          <div class="row" style="justify-content:space-between">
+            <strong id="progressText"></strong>
+            <button id="acceptAllBtn" data-i18n="acceptAll">✓ Accept all from notes</button>
+          </div>
+          <div class="progress"><div id="progressBar" style="width:0"></div></div>
+        </div>
+        <div id="fields" class="fields"></div>
+        <div class="bar">
+          <small class="muted" data-i18n="submitHelp">All required fields (*) must be accepted or filled in by you.</small>
+          <button id="submitBtn" class="primary" disabled data-i18n="submit">Create final report →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section id="step3" class="hidden">
+    <div id="reportBox"></div>
+    <div class="no-print">
+      <div id="stats" class="stats"></div>
+      <div class="row">
+        <button id="copyBtn" data-i18n="copy">Copy text</button>
+        <button id="printBtn" data-i18n="print">Print / PDF</button>
+        <button id="logBtn" data-i18n="downloadLog">Download test log (JSON)</button>
+        <button id="editAgainBtn" class="ghost" data-i18n="editAgain">← Back to review</button>
+        <button id="newBtn" class="primary" data-i18n="newReport">New report</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <h2 style="margin-top:0" data-i18n="settings">Settings</h2>
+  <label data-i18n="aiMode">AI mode</label>
+  <select id="setMode">
+    <option value="api" data-i18n="modeApi">Real AI via server</option>
+    <option value="demo" data-i18n="modeDemo">Offline demo (rule-based)</option>
+  </select>
+  <p id="serverStatus" class="muted" style="font-size:.85rem;margin:.4rem 0 0"></p>
+  <label data-i18n="voiceLang">Voice input language</label>
+  <select id="setVoice"><option value="sv-SE">Svenska</option><option value="en-US">English</option></select>
+  <label data-i18n="participant">Test participant ID (for evaluation)</label>
+  <input id="setParticipant" placeholder="P01">
+  <p class="muted" style="font-size:.85rem"><span data-i18n="savedSessions">Saved test sessions</span>: <b id="sessionCount">0</b></p>
+  <div class="row">
+    <button id="dlAllBtn" data-i18n="downloadAll">Download all</button>
+    <a id="csvLink" href="/api/sessions/summary.csv"><button type="button" data-i18n="downloadCsv">Summary (CSV)</button></a>
+    <button id="clearBtn" class="ghost" data-i18n="clearAll">Clear</button>
+    <span class="spacer" style="flex:1"></span>
+    <button id="saveSettings" class="primary" data-i18n="save">Save</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script src="app.js?v=17"></script>
+</body>
+</html>
